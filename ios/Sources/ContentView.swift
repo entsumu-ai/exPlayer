@@ -223,11 +223,14 @@ struct FolderBrowserView: View {
                         }
 
                         Button {
-                            let tracks = filteredContents.tracks
+                            let tracks = searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                ? library.recursiveTracks(in: currentPath)
+                                : filteredContents.tracks
                             if tracks.isEmpty {
                                 showToast("このフォルダに再生できる曲がありません")
                             } else {
-                                player.startQueue(tracks: tracks, startIndex: 0, sourceLabel: currentPath.isEmpty ? "ルート" : (currentPath as NSString).lastPathComponent)
+                                let label = currentPath.isEmpty ? "ルート" : (currentPath as NSString).lastPathComponent
+                                player.startQueue(tracks: tracks, startIndex: 0, sourceLabel: label)
                             }
                         } label: {
                             Label("連続再生", systemImage: "play.fill")
@@ -386,6 +389,23 @@ struct FolderBrowserView: View {
             }
 
             Spacer()
+
+            Button {
+                let folderTracks = library.recursiveTracks(in: folder.relativePath)
+                if folderTracks.isEmpty {
+                    showToast("「\(folder.name)」に再生できる曲がありません")
+                } else {
+                    player.startQueue(tracks: folderTracks, startIndex: 0, sourceLabel: folder.name)
+                }
+            } label: {
+                Image(systemName: "play.fill")
+                    .font(.caption.bold())
+                    .frame(width: 32, height: 32)
+                    .background(theme.bgElevated)
+                    .foregroundColor(theme.accent)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
 
             Menu {
                 Button("名前変更") {

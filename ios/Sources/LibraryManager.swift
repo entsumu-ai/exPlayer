@@ -112,14 +112,49 @@ final class LibraryManager: ObservableObject {
         return (folders, tracks)
     }
 
+    func recursiveTracks(in folderRelativePath: String) -> [TrackItem] {
+        let dirURL = url(for: folderRelativePath)
+        var found: [TrackItem] = []
+        if let enumerator = fm.enumerator(
+            at: dirURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for case let fileURL as URL in enumerator {
+                let values = try? fileURL.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+                if values?.isDirectory == true { continue }
+                let ext = fileURL.pathExtension.lowercased()
+                guard Self.supportedExtensions.contains(ext) else { continue }
+                let rel = relativePath(for: fileURL)
+                let size = Int64(values?.fileSize ?? 0)
+                found.append(TrackItem(
+                    name: fileURL.deletingPathExtension().lastPathComponent,
+                    fileName: fileURL.lastPathComponent,
+                    relativePath: rel,
+                    url: fileURL,
+                    fileSize: size
+                ))
+            }
+        }
+        return found.sorted { $0.relativePath.localizedStandardCompare($1.relativePath) == .orderedAscending }
+    }
+
     private func countAudioFiles(in dirURL: URL) -> Int {
-        guard let items = try? fm.contentsOfDirectory(at: dirURL, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else {
+        guard let enumerator = fm.enumerator(
+            at: dirURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
             return 0
         }
-        return items.filter {
-            let isDir = (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            return !isDir && Self.supportedExtensions.contains($0.pathExtension.lowercased())
-        }.count
+        var count = 0
+        for case let fileURL as URL in enumerator {
+            let isDir = (try? fileURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if !isDir && Self.supportedExtensions.contains(fileURL.pathExtension.lowercased()) {
+                count += 1
+            }
+        }
+        return count
     }
 
     func track(for relativePath: String) -> TrackItem? {
