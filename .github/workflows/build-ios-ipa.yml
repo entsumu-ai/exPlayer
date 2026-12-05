@@ -1,0 +1,52 @@
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare AppIcon (1024x1024)
+        run: |
+          mkdir -p ios/Sources/Assets.xcassets/AppIcon.appiconset
+          sips -z 1024 1024 src/assets/icon.png --out ios/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned archive
+        working-directory: ios
+        run: |
+          xcodebuild archive \
+            -project exPlayer.xcodeproj \
+            -scheme exPlayer \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/exPlayer.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$RUNNER_TEMP/exPlayer.xcarchive/Products/Applications/exPlayer.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry "$GITHUB_WORKSPACE/exPlayer-iOS-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/exPlayer-iOS-unsigned.ipa"
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: exPlayer-iOS-unsigned-ipa
+          path: exPlayer-iOS-unsigned.ipa
+          retention-days: 30
