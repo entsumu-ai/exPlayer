@@ -132,7 +132,8 @@ struct FolderBrowserView: View {
 
     @State private var currentPath: String = ""
     @State private var searchText: String = ""
-    @State private var showImporter: Bool = false
+    @State private var showFileImporter: Bool = false
+    @State private var showFolderImporter: Bool = false
     @State private var showNewFolderAlert: Bool = false
     @State private var newFolderName: String = ""
     @State private var renameTarget: FolderItem?
@@ -200,10 +201,19 @@ struct FolderBrowserView: View {
                                 .cornerRadius(18)
                         }
 
-                        Button {
-                            showImporter = true
+                        Menu {
+                            Button {
+                                showFileImporter = true
+                            } label: {
+                                Label("曲ファイルを選ぶ（複数可）", systemImage: "music.note")
+                            }
+                            Button {
+                                showFolderImporter = true
+                            } label: {
+                                Label("フォルダを丸ごと取り込む", systemImage: "folder.fill")
+                            }
                         } label: {
-                            Label("曲・フォルダを追加", systemImage: "plus")
+                            Label("追加", systemImage: "plus")
                                 .font(.caption.bold())
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
@@ -266,7 +276,7 @@ struct FolderBrowserView: View {
                                 .font(.system(size: 40))
                                 .foregroundColor(theme.textSecondary)
                             Text(searchText.isEmpty
-                                 ? "このフォルダにはまだ曲がありません。\n「曲・フォルダを追加」から取り込むか、\niPhoneの「ファイル」アプリで\n『このiPhone内 > exPlayer』に\nMP3を入れてください。"
+                                 ? "このフォルダにはまだ曲がありません。\n「＋ 追加」から曲やフォルダを取り込むか、\niPhoneの「ファイル」アプリで\n『このiPhone内 > exPlayer』に\nMP3を入れてください。"
                                  : "検索に一致する項目がありません。")
                                 .font(.subheadline)
                                 .multilineTextAlignment(.center)
@@ -290,6 +300,19 @@ struct FolderBrowserView: View {
                     }
                 }
             }
+            .fileImporter(
+                isPresented: $showFileImporter,
+                allowedContentTypes: [.audio],
+                allowsMultipleSelection: true
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    let count = library.importURLs(urls, into: currentPath)
+                    showToast(count > 0 ? "\(count) 曲を追加しました" : "取り込める音声ファイルがありませんでした")
+                case .failure(let error):
+                    showToast("読み込みエラー: \(error.localizedDescription)")
+                }
+            }
 
             if let msg = toastMessage {
                 Text(msg)
@@ -304,14 +327,14 @@ struct FolderBrowserView: View {
             }
         }
         .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.audio, .folder],
-            allowsMultipleSelection: true
+            isPresented: $showFolderImporter,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
         ) { result in
             switch result {
             case .success(let urls):
                 let count = library.importURLs(urls, into: currentPath)
-                showToast(count > 0 ? "\(count) 曲を追加しました" : "取り込める音声ファイルがありませんでした")
+                showToast(count > 0 ? "フォルダごと \(count) 曲を追加しました" : "フォルダ内に音声ファイルがありませんでした")
             case .failure(let error):
                 showToast("読み込みエラー: \(error.localizedDescription)")
             }
