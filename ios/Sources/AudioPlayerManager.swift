@@ -117,6 +117,28 @@ final class AudioPlayerManager: ObservableObject {
             return .success
         }
 
+        // Bluetooth / カーステレオの曲送り長押し（早送り信号）で次のフォルダへ移動
+        commandCenter.seekForwardCommand.isEnabled = true
+        commandCenter.seekForwardCommand.addTarget { [weak self] event in
+            if let seekEvent = event as? MPSeekCommandEvent, seekEvent.type == .beginSeeking {
+                Task { @MainActor in
+                    self?.switchFolder(offset: 1)
+                }
+            }
+            return .success
+        }
+
+        // Bluetooth / カーステレオの曲戻し長押し（巻き戻し信号）で前のフォルダへ移動
+        commandCenter.seekBackwardCommand.isEnabled = true
+        commandCenter.seekBackwardCommand.addTarget { [weak self] event in
+            if let seekEvent = event as? MPSeekCommandEvent, seekEvent.type == .beginSeeking {
+                Task { @MainActor in
+                    self?.switchFolder(offset: -1)
+                }
+            }
+            return .success
+        }
+
         commandCenter.changePlaybackPositionCommand.isEnabled = true
         commandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let posEvent = event as? MPChangePlaybackPositionCommandEvent else {
@@ -329,6 +351,48 @@ final class AudioPlayerManager: ObservableObject {
         }
         let prevIdx = currentIndex > 0 ? currentIndex - 1 : queue.count - 1
         loadAndPlay(index: prevIdx, startAt: 0, autoPlay: true)
+    }
+
+    @discardableResult
+    func switchFolder(offset: Int) -> String? {
+        guard let library = libraryRef else { return nil }
+
+        let currentFolderRel: String
+        if let track = currentTrack {
+            let parent = (track.relativePath as NSString).deletingLastPathComponent
+            currentFolderRel = parent == "." ? "" : parent
+        } else {
+            currentFolderRel = ""
+        }
+
+        let targetFolder: FolderItem?
+        if currentFolderRel.isEmpty {
+            let rootFolders = library.contents(of: "").folders.filter { $0.trackCount > 0 }
+            guard !rootFolders.isEmpty else { return nil }
+            targetFolder = offset >= 0 ? rootFolders.first : rootFolders.last
+        } else {
+            let grandParentRaw = (currentFolderRel as NSString).deletingLastPathComponent
+            let grandParentRel = grandParentRaw == "." ? "" : grandParentRaw
+            let siblings = library.contents(of: grandParentRel).folders.filter { $0.trackCount > 0 }
+            guard !siblings.isEmpty else { return nil }
+
+            if let curIdx = siblings.firstIndex(where: { $0.relativePath == currentFolderRel }) {
+                let nextIdx = (curIdx + offset + siblings.count) % siblings.count
+                targetFolder = siblings[nextIdx]
+            } else {
+                targetFolder = offset >= 0 ? siblings.first : siblings.last
+            }
+        }
+
+        guard let nextFolder = targetFolder else { return nil }
+        let nextTracks = library.recursiveTracks(in: nextFolder.relativePath)
+        guard !nextTracks.isEmpty else { return nil }
+
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+
+        startQueue(tracks: nextTracks, startIndex: 0, sourceLabel: nextFolder.name)
+        return nextFolder.name
     }
 
     func cycleLoopMode() {

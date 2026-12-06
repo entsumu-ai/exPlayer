@@ -468,14 +468,20 @@ struct PlayerDockView: View {
 
                 Spacer()
 
-                Button {
-                    player.previousTrack()
-                } label: {
-                    Image(systemName: "backward.end.fill")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .foregroundColor(theme.textPrimary)
-                }
+                Image(systemName: "backward.end.fill")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .foregroundColor(theme.textPrimary)
+                    .contentShape(Circle())
+                    .onTapGesture {
+                        player.previousTrack()
+                    }
+                    .highPriorityGesture(
+                        LongPressGesture(minimumDuration: 0.45)
+                            .onEnded { _ in
+                                player.switchFolder(offset: -1)
+                            }
+                    )
 
                 Spacer()
 
@@ -492,14 +498,20 @@ struct PlayerDockView: View {
 
                 Spacer()
 
-                Button {
-                    player.nextTrack(auto: false)
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                        .foregroundColor(theme.textPrimary)
-                }
+                Image(systemName: "forward.end.fill")
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                    .foregroundColor(theme.textPrimary)
+                    .contentShape(Circle())
+                    .onTapGesture {
+                        player.nextTrack(auto: false)
+                    }
+                    .highPriorityGesture(
+                        LongPressGesture(minimumDuration: 0.45)
+                            .onEnded { _ in
+                                player.switchFolder(offset: 1)
+                            }
+                    )
 
                 Spacer()
 
