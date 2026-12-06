@@ -248,17 +248,31 @@ final class LibraryManager: ObservableObject {
         return importedCount
     }
 
-    private func copyDirectory(from srcDir: URL, toParent parentDir: URL) -> Int {
-        let targetDir = uniqueURL(for: parentDir.appendingPathComponent(srcDir.lastPathComponent, isDirectory: true))
-        try? fm.createDirectory(at: targetDir, withIntermediateDirectories: true)
+    private func copyDirectory(from srcDir: URL, toParent parentDir: URL, depth: Int = 0) -> Int {
+        // 無限再帰・自分自身へのコピーを完全に防止
+        guard depth < 20 else { return 0 }
+        let srcPath = srcDir.resolvingSymlinksInPath().standardizedFileURL.path
+        let parentPath = parentDir.resolvingSymlinksInPath().standardizedFileURL.path
+        if parentPath == srcPath || parentPath.hasPrefix(srcPath + "/") {
+            return 0
+        }
+
+        // コピー先を作る前に元フォルダの中身を確定させる
         guard let items = try? fm.contentsOfDirectory(at: srcDir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else {
             return 0
         }
+
+        let targetDir = uniqueURL(for: parentDir.appendingPathComponent(srcDir.lastPathComponent, isDirectory: true))
+        let targetPath = targetDir.resolvingSymlinksInPath().standardizedFileURL.path
+        try? fm.createDirectory(at: targetDir, withIntermediateDirectories: true)
+
         var count = 0
         for item in items {
+            let itemPath = item.resolvingSymlinksInPath().standardizedFileURL.path
+            if itemPath == targetPath || itemPath == srcPath { continue }
             let isDir = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             if isDir {
-                count += copyDirectory(from: item, toParent: targetDir)
+                count += copyDirectory(from: item, toParent: targetDir, depth: depth + 1)
             } else if Self.supportedExtensions.contains(item.pathExtension.lowercased()) {
                 if copySingleFile(from: item, toDir: targetDir) {
                     count += 1
