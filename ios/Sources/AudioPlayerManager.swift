@@ -25,6 +25,8 @@ final class AudioPlayerManager: ObservableObject {
     private var routeObserver: NSObjectProtocol?
     private var interruptionObserver: NSObjectProtocol?
     private var lastPersistTick: Date = .distantPast
+    private var lastFolderSwitchAt: Date = .distantPast
+    private var isRemoteSeeking: Bool = false
     private weak var libraryRef: LibraryManager?
 
     private struct SavedPlaybackState: Codable {
@@ -120,9 +122,16 @@ final class AudioPlayerManager: ObservableObject {
         // Bluetooth / カーステレオの曲送り長押し（早送り信号）で次のフォルダへ移動
         commandCenter.seekForwardCommand.isEnabled = true
         commandCenter.seekForwardCommand.addTarget { [weak self] event in
-            if let seekEvent = event as? MPSeekCommandEvent, seekEvent.type == .beginSeeking {
-                Task { @MainActor in
-                    self?.switchFolder(offset: 1)
+            guard let seekEvent = event as? MPSeekCommandEvent else { return .commandFailed }
+            Task { @MainActor in
+                guard let self else { return }
+                if seekEvent.type == .beginSeeking {
+                    if !self.isRemoteSeeking {
+                        self.isRemoteSeeking = true
+                        self.switchFolder(offset: 1)
+                    }
+                } else if seekEvent.type == .endSeeking {
+                    self.isRemoteSeeking = false
                 }
             }
             return .success
@@ -131,9 +140,16 @@ final class AudioPlayerManager: ObservableObject {
         // Bluetooth / カーステレオの曲戻し長押し（巻き戻し信号）で前のフォルダへ移動
         commandCenter.seekBackwardCommand.isEnabled = true
         commandCenter.seekBackwardCommand.addTarget { [weak self] event in
-            if let seekEvent = event as? MPSeekCommandEvent, seekEvent.type == .beginSeeking {
-                Task { @MainActor in
-                    self?.switchFolder(offset: -1)
+            guard let seekEvent = event as? MPSeekCommandEvent else { return .commandFailed }
+            Task { @MainActor in
+                guard let self else { return }
+                if seekEvent.type == .beginSeeking {
+                    if !self.isRemoteSeeking {
+                        self.isRemoteSeeking = true
+                        self.switchFolder(offset: -1)
+                    }
+                } else if seekEvent.type == .endSeeking {
+                    self.isRemoteSeeking = false
                 }
             }
             return .success
@@ -356,6 +372,10 @@ final class AudioPlayerManager: ObservableObject {
     @discardableResult
     func switchFolder(offset: Int) -> String? {
         guard let library = libraryRef else { return nil }
+        // 長押し中の連続発火（2〜3フォルダ飛ばし）を防止
+        let now = Date()
+        guard now.timeIntervalSince(lastFolderSwitchAt) >= 1.2 else { return nil }
+        lastFolderSwitchAt = now
 
         let currentFolderRel: String
         if let track = currentTrack {
