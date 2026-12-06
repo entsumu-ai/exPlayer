@@ -84,7 +84,6 @@ struct FolderBrowserView: View {
     let theme: AppTheme
 
     @State private var currentPath: String = ""
-    @State private var searchText: String = ""
     @State private var showFileImporter: Bool = false
     @State private var showFolderImporter: Bool = false
     @State private var showNewFolderAlert: Bool = false
@@ -98,15 +97,9 @@ struct FolderBrowserView: View {
         return "ルート / " + currentPath.replacingOccurrences(of: "/", with: " / ")
     }
 
-    private var filteredContents: (folders: [FolderItem], tracks: [TrackItem]) {
+    private var currentContents: (folders: [FolderItem], tracks: [TrackItem]) {
         let _ = library.refreshToken
-        let raw = library.contents(of: currentPath)
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if q.isEmpty { return raw }
-        return (
-            raw.folders.filter { $0.name.lowercased().contains(q) },
-            raw.tracks.filter { $0.name.lowercased().contains(q) }
-        )
+        return library.contents(of: currentPath)
     }
 
     var body: some View {
@@ -175,9 +168,7 @@ struct FolderBrowserView: View {
                         }
 
                         Button {
-                            let tracks = searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                ? library.recursiveTracks(in: currentPath)
-                                : filteredContents.tracks
+                            let tracks = library.recursiveTracks(in: currentPath)
                             if tracks.isEmpty {
                                 showToast("このフォルダに再生できる曲がありません")
                             } else {
@@ -198,41 +189,15 @@ struct FolderBrowserView: View {
                 }
                 .padding(.bottom, 8)
 
-                // 検索バー
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(theme.textSecondary)
-                    TextField("このフォルダ内を検索...", text: $searchText)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                        .font(.subheadline)
-                    if !searchText.isEmpty {
-                        Button {
-                            searchText = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(theme.textSecondary)
-                        }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(theme.bgSurface)
-                .cornerRadius(10)
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
-
                 // リスト本体
-                let items = filteredContents
+                let items = currentContents
                 if items.folders.isEmpty && items.tracks.isEmpty {
                     ScrollView {
                         VStack(spacing: 12) {
                             Image(systemName: "music.note.house")
                                 .font(.system(size: 40))
                                 .foregroundColor(theme.textSecondary)
-                            Text(searchText.isEmpty
-                                 ? "このフォルダにはまだ曲がありません。\n「＋ 追加」から曲やフォルダを取り込むか、\niPhoneの「ファイル」アプリで\n『このiPhone内 > exPlayer』に\nMP3を入れてください。"
-                                 : "検索に一致する項目がありません。")
+                            Text("このフォルダにはまだ曲がありません。\n「＋ 追加」から曲やフォルダを取り込むか、\niPhoneの「ファイル」アプリで\n『このiPhone内 > exPlayer』に\nMP3を入れてください。")
                                 .font(.subheadline)
                                 .multilineTextAlignment(.center)
                                 .foregroundColor(theme.textSecondary)
@@ -378,7 +343,6 @@ struct FolderBrowserView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             currentPath = folder.relativePath
-            searchText = ""
         }
     }
 
@@ -429,7 +393,6 @@ struct FolderBrowserView: View {
     private func goUpFolder() {
         let parent = (currentPath as NSString).deletingLastPathComponent
         currentPath = parent == "." ? "" : parent
-        searchText = ""
     }
 
     private func showToast(_ text: String) {
