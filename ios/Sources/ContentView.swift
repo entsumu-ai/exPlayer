@@ -162,8 +162,8 @@ struct FolderBrowserView: View {
                                 .font(.caption.bold())
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
-                                .background(theme.accent)
-                                .foregroundColor(theme.accentText)
+                                .background(theme.bgSurface)
+                                .foregroundColor(theme.textPrimary)
                                 .cornerRadius(18)
                         }
 
