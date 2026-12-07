@@ -854,7 +854,6 @@ body {
 }
 
 .file-table tbody tr.playing td {
-  border-left: 3px solid var(--accent-color, #ff5252);
   color: var(--accent-color, #ff5252);
 }
 
