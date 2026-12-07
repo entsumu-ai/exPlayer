@@ -350,6 +350,68 @@ function hasSubDirectoriesOrMusic(dirPath) {
   }
 }
 
+// 指定されたディレクトリ配下の音楽ファイルをサブフォルダも含めて再帰的に読み込む関数
+function readDirFilesRecursive(dirPath, maxDepth = 15, maxFiles = 5000) {
+  const results = [];
+  const visited = new Set();
+
+  function walk(currentPath, depth) {
+    if (depth > maxDepth || results.length >= maxFiles) return;
+    let resolved;
+    try {
+      resolved = fs.realpathSync(currentPath);
+    } catch (e) {
+      resolved = path.resolve(currentPath);
+    }
+    if (visited.has(resolved)) return;
+    visited.add(resolved);
+
+    let items;
+    try {
+      items = fs.readdirSync(currentPath, { withFileTypes: true });
+    } catch (e) {
+      return;
+    }
+
+    const subFolders = [];
+    const currentFiles = [];
+
+    for (const item of items) {
+      if (item.name.startsWith('.')) continue;
+      const fullPath = path.join(currentPath, item.name);
+      if (item.isDirectory()) {
+        subFolders.push({ name: item.name, path: fullPath });
+      } else if (item.isFile()) {
+        const ext = path.extname(item.name).toLowerCase();
+        if (SUPPORTED_EXTENSIONS.includes(ext)) {
+          currentFiles.push({
+            name: item.name,
+            path: fullPath,
+            type: 'file',
+            ext: ext
+          });
+        }
+      }
+    }
+
+    currentFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    subFolders.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+    for (const file of currentFiles) {
+      if (results.length >= maxFiles) break;
+      results.push(file);
+    }
+
+    for (const sub of subFolders) {
+      if (results.length >= maxFiles) break;
+      walk(sub.path, depth + 1);
+    }
+  }
+
+  walk(dirPath, 0);
+  return results;
+}
+
 // IPCハンドラー登録
 ipcMain.handle('dialog:open-directory', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -373,6 +435,10 @@ ipcMain.handle('dialog:open-directory', async () => {
 
 ipcMain.handle('directory:read', async (event, dirPath) => {
   return readDirContents(dirPath);
+});
+
+ipcMain.handle('directory:read-recursive', async (event, dirPath) => {
+  return readDirFilesRecursive(dirPath);
 });
 
 // コンパクトモード切り替え時にウィンドウサイズを変更するIPCハンドラー

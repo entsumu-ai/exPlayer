@@ -316,13 +316,30 @@ function setupEventListeners() {
     thName.addEventListener('click', toggleNameSort);
   }
 
-  // フォルダ一括直接再生ボタン
+  // フォルダ一括直接再生ボタン（サブフォルダ含む）
   const btnPlayFolder = document.getElementById('btn-play-folder');
   if (btnPlayFolder) {
-    btnPlayFolder.addEventListener('click', () => {
-      if (currentFolderFiles && currentFolderFiles.length > 0) {
-        const startIdx = (selectedIndices && selectedIndices.length > 0) ? selectedIndices[0] : 0;
-        playFolderDirectly(currentFolderPath, currentFolderFiles, startIdx);
+    btnPlayFolder.addEventListener('click', async () => {
+      if (!currentFolderPath) return;
+      try {
+        const allFiles = (window.api && window.api.readDirectoryRecursive)
+          ? await window.api.readDirectoryRecursive(currentFolderPath)
+          : (currentFolderFiles || []);
+        if (!allFiles || allFiles.length === 0) return;
+
+        let startIdx = 0;
+        if (selectedIndices && selectedIndices.length > 0 && currentFolderFiles && currentFolderFiles.length > 0) {
+          const displayedSorted = getSortedFileList(currentFolderFiles);
+          const selectedFile = displayedSorted[selectedIndices[0]];
+          if (selectedFile) {
+            const allSorted = getSortedFileList(allFiles);
+            const foundIdx = allSorted.findIndex(f => f.path === selectedFile.path);
+            if (foundIdx >= 0) startIdx = foundIdx;
+          }
+        }
+        playFolderDirectly(currentFolderPath, allFiles, startIdx);
+      } catch (err) {
+        console.error("Failed to play folder recursively:", err);
       }
     });
   }
@@ -770,10 +787,10 @@ function createFolderTreeNode(name, folderPath, isRoot = false) {
   label.className = 'tree-label';
   label.textContent = name;
   
-  // フォルダ直接再生ボタン (ホバー時に表示)
+  // フォルダ直接再生ボタン (ホバー時に表示・サブフォルダ含む)
   const btnPlayFolder = document.createElement('button');
   btnPlayFolder.className = 'btn-tree-add btn-tree-play';
-  btnPlayFolder.title = 'このフォルダをそのまま再生';
+  btnPlayFolder.title = 'このフォルダをそのまま再生（サブフォルダ含む）';
   btnPlayFolder.innerHTML = '<span class="material-icons-round">play_arrow</span>';
   btnPlayFolder.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -782,8 +799,11 @@ function createFolderTreeNode(name, folderPath, isRoot = false) {
       item.classList.add('active');
       const contents = await window.api.readDirectory(folderPath);
       selectFolder(folderPath, contents.folders, contents.files);
-      if (contents.files && contents.files.length > 0) {
-        await playFolderDirectly(folderPath, contents.files, 0);
+      const allFiles = (window.api && window.api.readDirectoryRecursive)
+        ? await window.api.readDirectoryRecursive(folderPath)
+        : (contents.files || []);
+      if (allFiles && allFiles.length > 0) {
+        await playFolderDirectly(folderPath, allFiles, 0);
       }
     } catch (err) {
       console.error("Failed to play folder directly:", err);
@@ -958,10 +978,10 @@ function createSystemRootNode(name, folderPath, type) {
   label.className = 'tree-label';
   label.textContent = name;
   
-  // フォルダ直接再生ボタン (ホバー時に表示)
+  // フォルダ直接再生ボタン (ホバー時に表示・サブフォルダ含む)
   const btnPlayFolder = document.createElement('button');
   btnPlayFolder.className = 'btn-tree-add btn-tree-play';
-  btnPlayFolder.title = 'このフォルダをそのまま再生';
+  btnPlayFolder.title = 'このフォルダをそのまま再生（サブフォルダ含む）';
   btnPlayFolder.innerHTML = '<span class="material-icons-round">play_arrow</span>';
   btnPlayFolder.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -970,8 +990,11 @@ function createSystemRootNode(name, folderPath, type) {
       item.classList.add('active');
       const contents = await window.api.readDirectory(folderPath);
       selectFolder(folderPath, contents.folders, contents.files);
-      if (contents.files && contents.files.length > 0) {
-        await playFolderDirectly(folderPath, contents.files, 0);
+      const allFiles = (window.api && window.api.readDirectoryRecursive)
+        ? await window.api.readDirectoryRecursive(folderPath)
+        : (contents.files || []);
+      if (allFiles && allFiles.length > 0) {
+        await playFolderDirectly(folderPath, allFiles, 0);
       }
     } catch (err) {
       console.error("Failed to play folder directly:", err);

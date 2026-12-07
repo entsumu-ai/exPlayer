@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   openDirectory: () => ipcRenderer.invoke('dialog:open-directory'),
   readDirectory: (dirPath) => ipcRenderer.invoke('directory:read', dirPath),
+  readDirectoryRecursive: (dirPath) => ipcRenderer.invoke('directory:read-recursive', dirPath),
   getSystemRoots: () => ipcRenderer.invoke('system:get-roots'),
   setCompactMode: (isCompact) => ipcRenderer.send('window:set-compact', isCompact),
   setAlwaysOnTop: (alwaysOnTop) => ipcRenderer.send('window:set-always-on-top', alwaysOnTop),
