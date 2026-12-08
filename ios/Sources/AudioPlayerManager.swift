@@ -26,6 +26,7 @@ final class AudioPlayerManager: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var lastPersistTick: Date = .distantPast
     private var lastFolderSwitchAt: Date = .distantPast
+    private var lastRemoteSeekEndAt: Date = .distantPast
     private var isRemoteSeeking: Bool = false
     private weak var libraryRef: LibraryManager?
 
@@ -106,7 +107,16 @@ final class AudioPlayerManager: ObservableObject {
         commandCenter.nextTrackCommand.isEnabled = true
         commandCenter.nextTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor in
-                self?.nextTrack(auto: false)
+                guard let self else { return }
+                let now = Date()
+                // 長押し中・長押し直後の誤爆（ディスプレイオーディオの曲送り追従）を無視
+                if self.isRemoteSeeking
+                    || now.timeIntervalSince(self.lastRemoteSeekEndAt) < 0.4
+                    || now.timeIntervalSince(self.lastFolderSwitchAt) < 0.4 {
+                    self.updateNowPlayingInfo()
+                    return
+                }
+                self.nextTrack(auto: false)
             }
             return .success
         }
@@ -114,7 +124,15 @@ final class AudioPlayerManager: ObservableObject {
         commandCenter.previousTrackCommand.isEnabled = true
         commandCenter.previousTrackCommand.addTarget { [weak self] _ in
             Task { @MainActor in
-                self?.previousTrack()
+                guard let self else { return }
+                let now = Date()
+                if self.isRemoteSeeking
+                    || now.timeIntervalSince(self.lastRemoteSeekEndAt) < 0.4
+                    || now.timeIntervalSince(self.lastFolderSwitchAt) < 0.4 {
+                    self.updateNowPlayingInfo()
+                    return
+                }
+                self.previousTrack()
             }
             return .success
         }
@@ -132,6 +150,8 @@ final class AudioPlayerManager: ObservableObject {
                     }
                 } else if seekEvent.type == .endSeeking {
                     self.isRemoteSeeking = false
+                    self.lastRemoteSeekEndAt = Date()
+                    self.updateNowPlayingInfo()
                 }
             }
             return .success
@@ -150,6 +170,8 @@ final class AudioPlayerManager: ObservableObject {
                     }
                 } else if seekEvent.type == .endSeeking {
                     self.isRemoteSeeking = false
+                    self.lastRemoteSeekEndAt = Date()
+                    self.updateNowPlayingInfo()
                 }
             }
             return .success
@@ -374,7 +396,7 @@ final class AudioPlayerManager: ObservableObject {
         guard let library = libraryRef else { return nil }
         // 長押し中の連続発火（2〜3フォルダ飛ばし）を防止
         let now = Date()
-        guard now.timeIntervalSince(lastFolderSwitchAt) >= 1.2 else { return nil }
+        guard now.timeIntervalSince(lastFolderSwitchAt) >= 0.5 else { return nil }
         lastFolderSwitchAt = now
 
         let currentFolderRel: String
