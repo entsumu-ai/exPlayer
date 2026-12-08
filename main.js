@@ -308,7 +308,7 @@ function readDirContents(dirPath) {
           name: item.name,
           path: fullPath,
           type: 'directory',
-          hasChildren: hasSubDirectoriesOrMusic(fullPath)
+          hasChildren: hasSubDirectories(fullPath)
         });
       } else if (item.isFile()) {
         const ext = path.extname(item.name).toLowerCase();
@@ -333,16 +333,12 @@ function readDirContents(dirPath) {
   }
 }
 
-function hasSubDirectoriesOrMusic(dirPath) {
+function hasSubDirectories(dirPath) {
   try {
     const items = fs.readdirSync(dirPath, { withFileTypes: true });
     for (const item of items) {
       if (item.name.startsWith('.')) continue;
       if (item.isDirectory()) return true;
-      if (item.isFile()) {
-        const ext = path.extname(item.name).toLowerCase();
-        if (SUPPORTED_EXTENSIONS.includes(ext)) return true;
-      }
     }
     return false;
   } catch (e) {

@@ -761,13 +761,13 @@ async function handleOpenFolder() {
   if (!result) return;
 
   folderTree.innerHTML = '';
-  const rootNode = createFolderTreeNode(result.rootName, result.rootPath, true);
+  const rootNode = createFolderTreeNode(result.rootName, result.rootPath, true, result.folders && result.folders.length > 0);
   folderTree.appendChild(rootNode);
   
   selectFolder(result.rootPath, result.folders, result.files);
 }
 
-function createFolderTreeNode(name, folderPath, isRoot = false) {
+function createFolderTreeNode(name, folderPath, isRoot = false, hasChildren = true) {
   const node = document.createElement('div');
   node.className = `tree-node ${isRoot ? 'root-node' : ''}`;
   node.dataset.path = folderPath;
@@ -778,6 +778,9 @@ function createFolderTreeNode(name, folderPath, isRoot = false) {
   const arrow = document.createElement('span');
   arrow.className = 'tree-arrow';
   arrow.innerHTML = '<span class="material-icons-round">play_arrow</span>';
+  if (!hasChildren) {
+    arrow.style.visibility = 'hidden';
+  }
   
   const icon = document.createElement('span');
   icon.className = 'tree-icon material-icons-round';
@@ -864,7 +867,7 @@ function createFolderTreeNode(name, folderPath, isRoot = false) {
         } else {
           arrow.style.visibility = 'visible';
           contents.folders.forEach(sub => {
-            const childNode = createFolderTreeNode(sub.name, sub.path);
+            const childNode = createFolderTreeNode(sub.name, sub.path, false, !!sub.hasChildren);
             if (currentFolderPath && sub.path.toLowerCase() === currentFolderPath.toLowerCase()) {
               const childItem = childNode.querySelector('.tree-item');
               if (childItem) childItem.classList.add('active');
@@ -901,7 +904,7 @@ function createFolderTreeNode(name, folderPath, isRoot = false) {
         if (childrenContainer) {
           childrenContainer.innerHTML = '';
           contents.folders.forEach(sub => {
-            const childNode = createFolderTreeNode(sub.name, sub.path);
+            const childNode = createFolderTreeNode(sub.name, sub.path, false, !!sub.hasChildren);
             childrenContainer.appendChild(childNode);
           });
         }
@@ -1055,7 +1058,7 @@ function createSystemRootNode(name, folderPath, type) {
         } else {
           arrow.style.visibility = 'visible';
           contents.folders.forEach(sub => {
-            const childNode = createFolderTreeNode(sub.name, sub.path);
+            const childNode = createFolderTreeNode(sub.name, sub.path, false, !!sub.hasChildren);
             if (currentFolderPath && sub.path.toLowerCase() === currentFolderPath.toLowerCase()) {
               const childItem = childNode.querySelector('.tree-item');
               if (childItem) childItem.classList.add('active');
@@ -1092,7 +1095,7 @@ function createSystemRootNode(name, folderPath, type) {
         if (childrenContainer) {
           childrenContainer.innerHTML = '';
           contents.folders.forEach(sub => {
-            const childNode = createFolderTreeNode(sub.name, sub.path);
+            const childNode = createFolderTreeNode(sub.name, sub.path, false, !!sub.hasChildren);
             childrenContainer.appendChild(childNode);
           });
         }
@@ -1208,7 +1211,7 @@ async function expandTreeNode(node) {
         arrow.style.visibility = 'hidden';
       } else {
         contents.folders.forEach(sub => {
-          const childNode = createFolderTreeNode(sub.name, sub.path);
+          const childNode = createFolderTreeNode(sub.name, sub.path, false, !!sub.hasChildren);
           childrenContainer.appendChild(childNode);
         });
       }

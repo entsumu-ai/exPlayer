@@ -840,11 +840,11 @@ body {
 
 .file-table tbody tr {
   cursor: pointer;
-  transition: var(--transition-fast);
+  transition: background-color 0.08s ease;
 }
 
 .file-table tbody tr:hover {
-  background: rgba(128, 128, 128, 0.04);
+  background-color: rgba(128, 128, 128, 0.14);
 }
 
 .file-table tbody tr.playing {
