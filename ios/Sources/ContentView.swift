@@ -477,7 +477,7 @@ struct PlayerDockView: View {
                         player.previousTrack()
                     }
                     .highPriorityGesture(
-                        LongPressGesture(minimumDuration: 0.45)
+                        LongPressGesture(minimumDuration: 0.3)
                             .onEnded { _ in
                                 player.switchFolder(offset: -1)
                             }
@@ -507,7 +507,7 @@ struct PlayerDockView: View {
                         player.nextTrack(auto: false)
                     }
                     .highPriorityGesture(
-                        LongPressGesture(minimumDuration: 0.45)
+                        LongPressGesture(minimumDuration: 0.3)
                             .onEnded { _ in
                                 player.switchFolder(offset: 1)
                             }
