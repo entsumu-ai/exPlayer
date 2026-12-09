@@ -396,7 +396,7 @@ final class AudioPlayerManager: ObservableObject {
         guard let library = libraryRef else { return nil }
         // 長押し中の連続発火（2〜3フォルダ飛ばし）を防止
         let now = Date()
-        guard now.timeIntervalSince(lastFolderSwitchAt) >= 0.25 else { return nil }
+        guard now.timeIntervalSince(lastFolderSwitchAt) >= 0.5 else { return nil }
         lastFolderSwitchAt = now
 
         let currentFolderRel: String
